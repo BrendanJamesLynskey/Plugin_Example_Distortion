@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Distortion &amp; Saturation — memoryless waveshaping, harmonics, and anti-aliasing</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+<style>
+:root{
+  --bg:#0a0b0f;--bg2:#12141c;--bg3:#1a1d2a;
+  --fg:#d4d6e0;--fg-dim:#8a8d9a;
+  --accent:#e8863a;      /* PRIMARY — Distortion orange */
+  --accent2:#4a9de8;--accent3:#5ce89a;--accent4:#e85a7a;--accent5:#b06ae8;
+  --border:#2a2d3a;--glow:rgba(232,134,58,.15)
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;font-size:16px}
+body{background:var(--bg);color:var(--fg);font-family:'Palatino Linotype','Book Antiqua',Palatino,'Georgia',serif;line-height:1.75;overflow-x:hidden}
+::selection{background:var(--accent);color:var(--bg)}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid transparent;transition:border-color .2s}
+a:hover{border-bottom-color:var(--accent)}
+header{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:2rem;position:relative;overflow:hidden}
+header canvas{position:absolute;top:0;left:0;width:100%;height:100%;z-index:0;opacity:.35}
+header .content{position:relative;z-index:1;max-width:820px}
+header h1{font-size:clamp(2rem,5vw,3.5rem);font-weight:300;letter-spacing:.05em;color:var(--accent);text-shadow:0 0 60px var(--glow);margin-bottom:.5em}
+header h1 em{font-style:italic;color:var(--fg);font-weight:400}
+header .subtitle{font-size:1.15rem;color:var(--fg-dim);max-width:640px;margin:0 auto 2em}
+header .people{display:flex;gap:2rem;justify-content:center;flex-wrap:wrap;margin-bottom:2em}
+header .people span{font-size:.95rem;color:var(--fg);padding:.4em 1em;border:1px solid var(--border);border-radius:2px;background:rgba(26,29,42,.7)}
+nav#toc{position:sticky;top:0;z-index:100;background:rgba(10,11,15,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:.6rem 1rem;overflow-x:auto;white-space:nowrap;text-align:center}
+nav#toc a{display:inline-block;font-size:.8rem;color:var(--fg-dim);padding:.3em .8em;margin:0 .1em;letter-spacing:.04em;text-transform:uppercase;font-family:'Lucida Console',Monaco,monospace;transition:color .2s;border-bottom:none}
+nav#toc a:hover,nav#toc a.active{color:var(--accent)}
+section{max-width:900px;margin:0 auto;padding:4rem 1.5rem;border-bottom:1px solid var(--border)}
+section:last-of-type{border-bottom:none}
+h2{font-size:clamp(1.5rem,3vw,2.2rem);font-weight:300;color:var(--accent);margin-bottom:.3em;letter-spacing:.03em}
+h2 .num{font-family:'Lucida Console',Monaco,monospace;font-size:.7em;color:var(--fg-dim);margin-right:.5em}
+h3{font-size:1.2rem;color:var(--accent2);margin:2em 0 .5em;font-weight:400}
+p{margin-bottom:1.2em}
+.lead{font-size:1.08rem;color:var(--fg);margin-bottom:1.5em}
+strong{color:var(--fg);font-weight:600}
+ul,ol{margin:0 0 1.2em 1.4em}
+li{margin-bottom:.5em}
+.viz{margin:2em 0;background:var(--bg2);border:1px solid var(--border);border-radius:4px;overflow:hidden}
+.viz canvas{display:block;width:100%;cursor:crosshair}
+.viz-caption{font-size:.8rem;color:var(--fg-dim);padding:.6em 1em;border-top:1px solid var(--border);font-family:'Lucida Console',Monaco,monospace}
+.controls{display:flex;flex-wrap:wrap;gap:.8rem;padding:.8em 1em;background:var(--bg3);border-top:1px solid var(--border);align-items:center}
+.controls label{font-size:.78rem;color:var(--fg-dim);font-family:'Lucida Console',Monaco,monospace;display:flex;align-items:center;gap:.4em}
+.controls input[type="range"]{width:120px;accent-color:var(--accent)}
+.controls input[type="checkbox"]{accent-color:var(--accent)}
+.controls select{background:var(--bg);color:var(--fg);border:1px solid var(--border);padding:.3em .5em;font-size:.78rem;border-radius:2px;font-family:inherit}
+.controls button,.btn{background:var(--accent);color:var(--bg);border:none;padding:.4em 1em;font-size:.78rem;font-family:'Lucida Console',Monaco,monospace;cursor:pointer;border-radius:2px;letter-spacing:.03em;transition:background .2s}
+.controls button:hover,.btn:hover{filter:brightness(1.1)}
+.controls button.active{background:var(--accent3)}
+.math{display:block;text-align:center;padding:1.4em 1.2em;margin:1.5em 0;background:var(--bg2);border-left:3px solid var(--accent);font-size:1.15rem;color:var(--fg);overflow-x:auto;border-radius:0 4px 4px 0}
+.math .katex{font-size:1.25em}
+.timeline{position:relative;padding:1em 0 1em 2em;margin:2em 0}
+.timeline::before{content:'';position:absolute;left:.6em;top:0;bottom:0;width:2px;background:var(--border)}
+.timeline-item{position:relative;margin-bottom:1.8em;padding-left:1.5em}
+.timeline-item::before{content:'';position:absolute;left:-1.95em;top:.5em;width:10px;height:10px;border-radius:50%;background:var(--accent);border:2px solid var(--bg)}
+.timeline-year{font-family:'Lucida Console',Monaco,monospace;color:var(--accent);font-size:.85rem;margin-bottom:.2em}
+.timeline-text{font-size:.92rem;color:var(--fg-dim)}
+blockquote{border-left:3px solid var(--accent5);padding:.8em 1.2em;margin:1.5em 0;color:var(--fg-dim);font-style:italic;background:rgba(176,106,232,.05)}
+blockquote cite{display:block;font-size:.85rem;color:var(--accent5);margin-top:.5em;font-style:normal}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1.5em;margin:1.5em 0}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2em;margin:1.5em 0}
+@media(max-width:700px){.grid-2,.grid-3{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:1.2em 1.4em}
+.card h4{color:var(--accent2);font-weight:500;margin-bottom:.4em;font-size:1rem}
+.card p{font-size:.9rem;color:var(--fg-dim);margin-bottom:0}
+table{width:100%;border-collapse:collapse;margin:1.5em 0;font-size:.9rem}
+th,td{text-align:left;padding:.6em .8em;border-bottom:1px solid var(--border)}
+th{color:var(--accent);font-weight:500;font-family:'Lucida Console',Monaco,monospace;font-size:.8rem;text-transform:uppercase;letter-spacing:.03em}
+td{color:var(--fg-dim)}
+td strong{color:var(--fg)}
+pre{background:#08090d;border:1px solid var(--border);border-radius:4px;padding:1.2em 1.4em;overflow-x:auto;margin:1.5em 0;font-size:.82rem;line-height:1.6}
+code{font-family:'Lucida Console',Monaco,'Courier New',monospace}
+pre code{color:#c8cbd8}
+p code,li code,td code{background:var(--bg3);color:var(--accent3);padding:.1em .4em;border-radius:2px;font-size:.85em}
+.code-caption{font-size:.78rem;color:var(--fg-dim);font-family:'Lucida Console',Monaco,monospace;margin:-1em 0 1.5em;padding-left:.2em}
+.references{margin-top:2em;padding:1.5em;background:var(--bg2);border:1px solid var(--border);border-radius:4px}
+.references h3{margin-top:0}
+.references ol{padding-left:1.5em}
+.references li{font-size:.85rem;color:var(--fg-dim);margin-bottom:.5em;line-height:1.5}
+.references li em{color:var(--fg)}
+.related-box{margin-top:2em;padding:1.4em 1.6em;background:var(--bg2);border:1px solid var(--accent);border-radius:4px}
+.related-box h3{color:var(--accent);margin-top:0}
+.related-box ul{padding-left:0;list-style:none;margin-left:0}
+.related-box li{font-size:.95rem;color:var(--fg-dim);margin-bottom:.6em;position:relative;padding-left:1em}
+.related-box li::before{content:'→';position:absolute;left:0;color:var(--accent)}
+.related-box li a{font-weight:500;color:var(--fg)}
+.related-box li a:hover{color:var(--accent)}
+footer{text-align:center;padding:3em 1.5em;color:var(--fg-dim);font-size:.85rem;border-top:1px solid var(--border)}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--fg-dim)}
+.expandable{margin:1.5em 0;border:1px solid var(--border);border-radius:4px;overflow:hidden}
+.expandable summary{padding:.8em 1.2em;background:var(--bg3);cursor:pointer;font-size:.9rem;color:var(--accent5);font-family:'Lucida Console',Monaco,monospace;letter-spacing:.03em;list-style:none;display:flex;align-items:center;gap:.5em}
+.expandable summary::before{content:'▶';font-size:.7em;transition:transform .2s}
+details[open] summary::before{transform:rotate(90deg)}
+.expandable summary:hover{color:var(--fg)}
+.expandable .inner{padding:1.2em 1.4em;background:rgba(176,106,232,.04)}
+.note{font-size:.85rem;color:var(--fg-dim);margin:1em 0;padding:.6em 1em;border-left:2px solid var(--accent3);background:rgba(92,232,154,.05)}
+
+/* ---- PLUGIN CHROME (example repos) ---- */
+.plugin{margin:2em 0;background:linear-gradient(180deg,#15171f,#0d0e14);border:1px solid var(--border);border-radius:8px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.plugin-head{display:flex;align-items:center;justify-content:space-between;padding:.7em 1.2em;background:linear-gradient(180deg,#1c1f2b,#12141c);border-bottom:1px solid var(--border)}
+.plugin-head .name{font-family:'Lucida Console',Monaco,monospace;letter-spacing:.15em;text-transform:uppercase;font-size:.85rem;color:var(--accent)}
+.plugin-head .brand{font-size:.7rem;color:var(--fg-dim);letter-spacing:.2em}
+.plugin-body{padding:1.4em}
+.plugin-display{background:#06070a;border:1px solid var(--border);border-radius:4px;overflow:hidden;margin-bottom:1.2em}
+.plugin-display canvas{display:block;width:100%;cursor:crosshair}
+.rack{display:flex;flex-wrap:wrap;gap:1.4em;align-items:flex-start}
+.knob-wrap{display:flex;flex-direction:column;align-items:center;gap:.4em;width:76px}
+.knob{width:60px;height:60px;cursor:ns-resize;touch-action:none}
+.knob-label{font-family:'Lucida Console',Monaco,monospace;font-size:.66rem;text-transform:uppercase;letter-spacing:.08em;color:var(--fg-dim);text-align:center}
+.knob-val{font-family:'Lucida Console',Monaco,monospace;font-size:.72rem;color:var(--accent)}
+.meter{width:14px;background:#06070a;border:1px solid var(--border);border-radius:2px;position:relative;overflow:hidden}
+.transport{display:flex;gap:.6em;align-items:center;flex-wrap:wrap;padding:.9em 1.2em;background:var(--bg3);border-top:1px solid var(--border)}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:3px;overflow:hidden}
+.seg button{background:var(--bg);color:var(--fg-dim);border:none;border-right:1px solid var(--border);padding:.4em .8em;font-family:'Lucida Console',Monaco,monospace;font-size:.72rem;cursor:pointer}
+.seg button:last-child{border-right:none}
+.seg button.active{background:var(--accent);color:var(--bg)}
+.led{width:8px;height:8px;border-radius:50%;background:var(--border);transition:background .1s}
+.led.on{background:var(--accent3);box-shadow:0 0 8px var(--accent3)}
+.ab-tag{font-family:'Lucida Console',Monaco,monospace;font-size:.7rem;color:var(--fg-dim);padding:.2em .6em;border:1px solid var(--border);border-radius:2px}
+/* small helpers */
+.rack-group{display:flex;flex-direction:column;gap:.5em;align-items:center;padding:0 .4em}
+.rack-group .sel-label{font-family:'Lucida Console',Monaco,monospace;font-size:.66rem;text-transform:uppercase;letter-spacing:.08em;color:var(--fg-dim)}
+.meter-wrap{display:flex;flex-direction:column;align-items:center;gap:.4em;height:110px;justify-content:flex-end}
+.meter-tall{height:80px}
+.meter-fill{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(0deg,var(--accent3),var(--accent),var(--accent4));height:0%}
+.hint{font-size:.78rem;color:var(--fg-dim);font-style:italic;margin-top:.6em}
+</style>
+</head>
+<body>
+<header>
+  <canvas id="hero"></canvas>
+  <div class="content">
+    <h1>Distortion &amp; <em>Saturation</em></h1>
+    <p class="subtitle">How a single memoryless curve — a piece of glowing glass, a pair of diodes, a strip of magnetic tape, or three lines of code — bends a waveform, breeds harmonics, and, if you are not careful, folds ghosts back down from beyond Nyquist.</p>
+    <div class="people"><span>Waveshaping</span><span>Harmonics</span><span>Aliasing &amp; Oversampling</span></div>
+    <a href="#s1" class="btn">Begin ↓</a>
+  </div>
+</header>
+
+<nav id="toc">
+  <a href="#s1">01 · Overview</a>
+  <a href="#s2">02 · Waveshaping</a>
+  <a href="#s3">03 · Harmonics</a>
+  <a href="#s4">04 · Shapers</a>
+  <a href="#s5">05 · Aliasing</a>
+  <a href="#s6">06 · Live Saturator</a>
+  <a href="#s7">07 · In JUCE</a>
+  <a href="#s8">08 · History</a>
+  <a href="#s9">09 · References</a>
+</nav>
+
+<!-- ================= 01 OVERVIEW ================= -->
+<section id="s1">
+  <h2><span class="num">01</span>What distortion actually is</h2>
+  <p class="lead">Every distortion, overdrive, fuzz, saturator and amp-simulator you have ever heard is, at heart, a single idea: pass each sample through a <strong>nonlinear function</strong> and keep whatever new frequencies come out. A clean amplifier obeys superposition — double the input, double the output, and never a frequency that was not already there. A distortion deliberately breaks that promise.</p>
+
+  <p>The distinction we care about is between a <strong>linear</strong> system and a <strong>nonlinear</strong> one. A linear time-invariant system — an equaliser, a delay, an ideal reverb — can only change the <em>amplitude</em> and <em>phase</em> of frequencies that already exist in the signal. It can boost 3&nbsp;kHz, cut 100&nbsp;Hz, smear things across time, but it can never create a partial at a frequency the input did not contain. A nonlinear system can and does. Feed it a pure sine and you get back a sine <em>plus</em> a family of harmonics at integer multiples of the fundamental. That newly-minted harmonic energy is the sound of distortion: the warmth of a slightly-pushed valve, the grind of a fuzz box, the glue of a saturating console.</p>
+
+  <p>The simplest and most important class of distortion is <strong>memoryless waveshaping</strong>: the output sample depends only on the current input sample, through a fixed curve $y=f(x)$. No filters, no state, no history — just a lookup. It is astonishing how much musical territory this single equation covers, from the gentle third-harmonic sheen of tape to the square-wave brutality of a hard clipper. This page builds that theory carefully, then hands you a working multi-algorithm saturator, written in real DSP, so the mathematics on the screen is literally the code making the sound in your speakers.</p>
+
+  <div class="grid-3">
+    <div class="card"><h4>The curve</h4><p>A memoryless nonlinearity $y=f(x)$. Its shape decides the harmonic recipe: symmetric curves give odd harmonics, asymmetric curves add even ones.</p></div>
+    <div class="card"><h4>The harmonics</h4><p>Chebyshev polynomials tell us exactly which harmonics a given power of $x$ produces. Distortion is harmonic synthesis by geometry.</p></div>
+    <div class="card"><h4>The catch</h4><p>Those harmonics can land above half the sample rate and <em>fold back</em> as inharmonic aliases. Oversampling is the cure.</p></div>
+  </div>
+
+  <p class="note">Throughout, we assume a normalised signal in which full scale is $|x|=1$. Real converters and plug-ins scale to this internally; it keeps the shaper equations clean and lets a single "drive" gain do the work of pushing the signal into the interesting part of the curve.</p>
+</section>
+
+<!-- ================= 02 WAVESHAPING ================= -->
+<section id="s2">
+  <h2><span class="num">02</span>Memoryless waveshaping</h2>
+  <p>A memoryless waveshaper is defined by one static transfer function applied sample by sample:</p>
+  <div class="math">$$ y[n] = f\big(g\cdot x[n]\big) $$</div>
+  <p>where $x[n]$ is the input, $g$ is the <strong>drive</strong> (a pre-gain that decides how hard we push into the curve), and $f(\cdot)$ is the shaper. Because there is no dependence on $x[n-1]$ or on any internal state, the whole processor is captured by a single one-dimensional function — you could implement it as a lookup table. This is what makes waveshaping so cheap and so ubiquitous.</p>
+
+  <p>Two properties of $f$ dominate the sound:</p>
+  <ul>
+    <li><strong>Symmetry.</strong> If $f(-x) = -f(x)$ (an <em>odd</em> function) the shaper treats the positive and negative halves of the wave identically. If it does not, the two halves are compressed differently and the output acquires a DC-like asymmetry. As we will see, symmetry controls whether the harmonics are odd-only or a full odd-and-even set.</li>
+    <li><strong>Curvature and saturation.</strong> How sharply $f$ bends from its linear region into its flat region sets the harmonic <em>slope</em> — a soft, gradual knee (tape, a lightly-driven valve) generates mostly low-order harmonics that fall away quickly; a hard corner (a clipper) generates a long tail of high-order harmonics.</li>
+  </ul>
+
+  <p>Near the origin every well-behaved shaper looks like a straight line — that is the "clean" region where the effect is nearly transparent. Push harder with $g$ and the signal spends more of its excursion out on the curved, saturating flanks, so the timbre grows richer as you turn up the drive. This is exactly the behaviour of a guitar amplifier: quiet passages stay clean, loud notes bloom into overdrive, and it is the <em>same</em> curve doing both.</p>
+
+  <h3>The Taylor picture</h3>
+  <p>Expand a smooth shaper as a power series about the origin:</p>
+  <div class="math">$$ f(x) = a_1 x + a_2 x^2 + a_3 x^3 + a_4 x^4 + \cdots $$</div>
+  <p>The linear term $a_1x$ is the clean, undistorted signal. Every higher term is a source of harmonics, and — crucially — the <em>even</em> powers ($x^2, x^4,\dots$) and the <em>odd</em> powers ($x^3, x^5,\dots$) generate different families of harmonics. An odd (symmetric) shaper has only odd powers in its expansion; an even asymmetry switches the even powers on. The next section makes "a power of $x$ generates these harmonics" precise.</p>
+</section>
+
+<!-- ================= 03 HARMONICS ================= -->
+<section id="s3">
+  <h2><span class="num">03</span>How a curve breeds harmonics</h2>
+  <p>Drive a single cosine $x=\cos\theta$ (with $\theta = 2\pi f_0 t$) into a power of $x$ and ask what frequencies come out. The answer is one of the most elegant results in signal processing, and it is a statement about <strong>Chebyshev polynomials</strong>. The Chebyshev polynomial of the first kind, $T_n$, is <em>defined</em> by exactly the property we want:</p>
+  <div class="math">$$ T_n(\cos\theta) = \cos(n\theta) $$</div>
+  <p>In words: feeding a cosine through $T_n$ produces a pure cosine at the $n$-th harmonic. The Chebyshev polynomials therefore form a "harmonic basis" for waveshaping — if you want to synthesise exactly the $n$-th harmonic and nothing else, shape with $T_n$. The first few are $T_0=1$, $T_1=x$, $T_2=2x^2-1$, $T_3=4x^3-3x$, $T_4=8x^4-8x^2+1$.</p>
+
+  <p>Turning this around gives the rule that governs all waveshaping distortion. Any monomial $x^k$ can be written as a sum of Chebyshev polynomials $T_0\ldots T_k$, so:</p>
+  <div class="math">$$ x^k \;\Longrightarrow\; \text{harmonics } 0,1,2,\dots,k \ \text{(up to the }k\text{-th)} $$</div>
+  <ul>
+    <li>An <strong>even</strong> power $x^{2m}$ expands into <em>even</em>-order Chebyshev terms only — it produces DC and even harmonics ($2f_0, 4f_0,\dots$).</li>
+    <li>An <strong>odd</strong> power $x^{2m+1}$ expands into <em>odd</em>-order Chebyshev terms only — it produces odd harmonics ($f_0, 3f_0, 5f_0,\dots$).</li>
+  </ul>
+  <p>So the symmetry of the shaper maps directly onto the harmonic spectrum. A <strong>symmetric</strong> (odd) shaper such as $\tanh$ or a hard clipper contains only odd powers in its Taylor series and therefore generates only <strong>odd harmonics</strong> — the hollow, square-ish, "valve push" or "fuzz" character. Break the symmetry — by adding a bias so the curve clips the top harder than the bottom, or by using a diode-like asymmetric shaper — and the even powers switch on, injecting <strong>even harmonics</strong> ($2f_0$, an octave up) that many listeners hear as "warm", "tube-like" or "fat".</p>
+
+  <details class="expandable">
+    <summary>Derivation — why cubing a cosine makes a third harmonic</summary>
+    <div class="inner">
+      <p>Take the simplest nonlinear term, the cube, and feed it a cosine $x=\cos\theta$. Use the triple-angle identity:</p>
+      <div class="math">$$ \cos^3\theta = \tfrac{3}{4}\cos\theta + \tfrac{1}{4}\cos 3\theta $$</div>
+      <p>The cube has produced the original tone (scaled by $3/4$) <em>and</em> a brand-new component at three times the frequency (scaled by $1/4$). That $\cos 3\theta$ term is the third harmonic. Because the cube is an odd function there is no even harmonic and no DC. This is precisely $x^3 = \tfrac14 T_3(x)+\tfrac34 T_1(x)$ using $T_3=4x^3-3x$.</p>
+      <p>Now the square, an even function:</p>
+      <div class="math">$$ \cos^2\theta = \tfrac12 + \tfrac12\cos 2\theta $$</div>
+      <p>The square produces a constant (DC, the $\tfrac12$) plus the second harmonic — even harmonics and an offset, no fundamental. This is $x^2 = \tfrac12 T_2(x)+\tfrac12 T_0(x)$. Superpose these building blocks with the Taylor coefficients $a_k$ of any real shaper and you can read its entire harmonic recipe straight off the page.</p>
+    </div>
+  </details>
+
+  <p>There is a second, subtler consequence. With a <em>single</em> input tone the new components are exact integer harmonics and sound musical. Feed the same nonlinearity <strong>two</strong> tones at $f_1$ and $f_2$ and the cross terms produce <strong>intermodulation</strong> products at sums and differences $|m f_1 \pm n f_2|$. These are generally <em>not</em> harmonically related to either note, which is why heavy distortion on a full chord sounds muddy and "clashy" where distortion on a single note sounds rich. The live demo lets you switch between a single sustained note and a two-note chord to hear exactly this.</p>
+</section>
+
+<!-- ================= 04 SHAPERS ================= -->
+<section id="s4">
+  <h2><span class="num">04</span>A gallery of shapers</h2>
+  <p>Here are the five curves the demo implements, each written as the exact function that also runs in the audio thread. Drag vertically on the graph below to change the drive and watch the input's excursion sweep across the curve; change the shaper and bias to see the geometry — and therefore the harmonic content — change.</p>
+
+  <h3>Hard clip</h3>
+  <p>The brute-force limiter: pass the signal untouched until it hits the rails, then hold it flat.</p>
+  <div class="math">$$ f(x)=\operatorname{clip}(x)=\max\!\big(-1,\ \min(1,\ x)\big) $$</div>
+  <p>Perfectly symmetric, with an infinitely sharp corner. That corner is a discontinuity in the first derivative, so its Taylor tail never dies away — hard clipping produces a long series of odd harmonics ($f_0,3f_0,5f_0,\dots$) falling off slowly. This is the sound of a fuzz box and of digital clipping: buzzy, square, aggressive.</p>
+
+  <h3>Soft clip (cubic)</h3>
+  <p>The classic polynomial "soft" clipper rounds the corner using a cubic in its active region:</p>
+  <div class="math">$$ f(x)=\begin{cases} -\tfrac{2}{3}, & x<-1\\[2pt] x-\dfrac{x^{3}}{3}, & -1\le x\le 1\\[6pt] \ \ \tfrac{2}{3}, & x>1\end{cases} $$</div>
+  <p>Between the rails it is the odd cubic $x-\tfrac{x^3}{3}$, so — by the derivation above — its dominant addition is a gentle third harmonic. The knee is smooth (continuous slope), so the harmonic tail dies away far faster than the hard clipper's. It is cheap, musical and the workhorse of "overdrive". We apply a $\times\tfrac32$ make-up so full scale maps to $\pm1$.</p>
+
+  <h3>Hyperbolic tangent</h3>
+  <p>Physically the most valve-like of the smooth shapers: the input–output law of many transistor and triode stages is very close to a $\tanh$.</p>
+  <div class="math">$$ f(x)=\tanh(x) = \frac{e^{x}-e^{-x}}{e^{x}+e^{-x}} $$</div>
+  <p>Odd and infinitely smooth, with a soft, compressive saturation. Its Taylor series $x-\tfrac{x^3}{3}+\tfrac{2x^5}{15}-\cdots$ is odd, so it produces odd harmonics that roll off quickly at low drive and progressively richer as you push it. This is the default in the demo and a fine general-purpose "warm" saturation.</p>
+
+  <h3>Arctangent</h3>
+  <p>Very similar in spirit to $\tanh$ but with a slightly slower, more gradual approach to saturation, normalised here for unity small-signal gain and $\pm1$ limits:</p>
+  <div class="math">$$ f(x)=\frac{2}{\pi}\,\arctan\!\Big(\frac{\pi}{2}\,x\Big) $$</div>
+  <p>Also odd; the softer knee gives a touch less high-harmonic content than $\tanh$ at equal drive — a subtle, "polite" saturation.</p>
+
+  <h3>Asymmetric (diode / bias)</h3>
+  <p>Real valves and diode clippers are not symmetric — one polarity conducts differently from the other. We model this with a diode-like curve that saturates the two halves with different softness, and separately expose a <strong>bias</strong> offset that shifts the operating point:</p>
+  <div class="math">$$ f(x)=\begin{cases}\tanh(x), & x\ge 0\\[2pt] \tanh(\tfrac{3}{5}x), & x<0\end{cases}\qquad\text{with input }x\to x+\text{bias} $$</div>
+  <p>Because the positive and negative halves are now shaped unequally, the even powers switch on and the output gains <strong>even harmonics</strong> (notably the octave, $2f_0$) — the classic "tube warmth". Asymmetry also introduces a DC offset, which is why the demo runs a <strong>DC-blocking</strong> high-pass on the output; without it the asymmetry would push the signal off-centre and waste headroom.</p>
+
+  <div class="viz">
+    <canvas id="tf" height="360"></canvas>
+    <div class="controls">
+      <label>Shaper
+        <select id="tfShaper">
+          <option value="0">Hard clip</option>
+          <option value="1">Soft clip (cubic)</option>
+          <option value="2" selected>tanh</option>
+          <option value="3">arctan</option>
+          <option value="4">Asymmetric</option>
+        </select>
+      </label>
+      <label>Drive <input type="range" id="tfDrive" min="0" max="1" step="0.001" value="0.45"></label>
+      <label>Bias <input type="range" id="tfBias" min="-0.6" max="0.6" step="0.01" value="0"></label>
+      <span class="ab-tag" id="tfReadout">drive ×1.0</span>
+    </div>
+    <div class="viz-caption">Transfer curve y = f(g·x + bias). The orange band is the swept input excursion; the moving dot is a live sample tracing the curve. Drag up/down on the graph to change drive.</div>
+  </div>
+
+  <h3>Choosing a shaper</h3>
+  <table>
+    <thead><tr><th>Shaper</th><th>Symmetry</th><th>Harmonics</th><th>Knee</th><th>Character</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Hard clip</strong></td><td>Symmetric</td><td>Odd, slow roll-off</td><td>Infinitely sharp</td><td>Fuzz, buzz, digital clip</td></tr>
+      <tr><td><strong>Soft cubic</strong></td><td>Symmetric</td><td>Odd, mostly 3rd</td><td>Smooth</td><td>Overdrive, cheap &amp; musical</td></tr>
+      <tr><td><strong>tanh</strong></td><td>Symmetric</td><td>Odd, fast roll-off</td><td>Soft</td><td>Valve-like warmth</td></tr>
+      <tr><td><strong>arctan</strong></td><td>Symmetric</td><td>Odd, gentle</td><td>Softest</td><td>Polite saturation</td></tr>
+      <tr><td><strong>Asymmetric</strong></td><td>Asymmetric</td><td>Odd + even</td><td>Soft, uneven</td><td>Tube "fatness", octave</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ================= 05 ALIASING ================= -->
+<section id="s5">
+  <h2><span class="num">05</span>The catch: aliasing, and its cure</h2>
+  <p class="lead">Distortion manufactures harmonics without asking whether there is room for them. In a digital system there is a hard ceiling — the Nyquist frequency at half the sample rate — and harmonics pushed above it do not vanish. They <strong>fold back down</strong> into the audible band as inharmonic, dissonant tones. This aliasing is the single biggest quality difference between a cheap distortion and a good one.</p>
+
+  <h3>Why it happens</h3>
+  <p>Suppose we run at $f_s = 44{,}100$&nbsp;Hz, so Nyquist is $f_N = 22{,}050$&nbsp;Hz, and we distort a $5$&nbsp;kHz tone hard enough to generate strong harmonics. The harmonics sit at $10, 15, 20, 25, 30,\dots$&nbsp;kHz. The first three are fine, but the fifth harmonic at $25$&nbsp;kHz is above Nyquist. Sampling cannot represent it; instead it appears mirrored about $f_N$ at</p>
+  <div class="math">$$ f_{\text{alias}} = f_s - f_{\text{harmonic}} = 44100 - 25000 = 19100\ \text{Hz} $$</div>
+  <p>That $19.1$&nbsp;kHz component is <em>not</em> a harmonic of $5$&nbsp;kHz — it is inharmonic, it does not track the note musically, and as you play up the neck it slides the "wrong way" down the spectrum. Stack up a chord and every harmonic of every note that crosses Nyquist folds back, producing a smear of unrelated partials. This is the harsh, "digital", metallic edge that afflicts naive software distortion.</p>
+
+  <div class="grid-2">
+    <div class="card"><h4>Analogue</h4><p>A valve or diode clipper works at "infinite" sample rate. Its harmonics extend upward forever and are then gently band-limited by circuit capacitance and the speaker — nothing folds back.</p></div>
+    <div class="card"><h4>Naive digital</h4><p>Apply $f(x)$ directly at $f_s$ and every harmonic above $f_N$ reflects into the audio band. The higher the drive and the higher the note, the worse the aliasing.</p></div>
+  </div>
+
+  <h3>The cure: oversampling</h3>
+  <p>If the problem is that harmonics exceed Nyquist, raise Nyquist. Temporarily run the nonlinearity at $L$ times the sample rate, so there is $L\times$ more room above the audio band before anything folds, then filter and return to the base rate. The standard four-step recipe is:</p>
+  <ol>
+    <li><strong>Upsample</strong> by $L$ — insert $L-1$ zeros between every input sample (zero-stuffing), which raises the sample rate to $Lf_s$ but also creates spectral images.</li>
+    <li><strong>Interpolation low-pass</strong> — filter at the original Nyquist $f_N$ (with make-up gain $L$) to remove those images, reconstructing a clean band-limited signal at the higher rate.</li>
+    <li><strong>Apply the nonlinearity</strong> $f(\cdot)$ at $Lf_s$. New harmonics are now generated, but there is far more headroom below the <em>new</em> Nyquist $Lf_N$, so most of them fit without folding.</li>
+    <li><strong>Decimation low-pass then downsample</strong> — low-pass again at $f_N$ to throw away every harmonic above the base-rate Nyquist <em>before</em> discarding samples, then keep every $L$-th sample to return to $f_s$.</li>
+  </ol>
+  <div class="math">$$ x \xrightarrow{\ \uparrow L\ }\ \text{LPF}\ \xrightarrow{\ f(\cdot)\ }\ \text{LPF}\ \xrightarrow{\ \downarrow L\ } y $$</div>
+  <p>The two low-pass filters are the heart of it. The first removes upsampling images; the second removes the freshly-created high harmonics <em>before</em> they can alias on the way back down. Oversampling does not eliminate aliasing entirely — a harmonic above the <em>oversampled</em> Nyquist still folds — but at $L=4$ the folded energy is pushed so high and so low in level that it is inaudible for all but the most extreme settings. In the demo, hardware permitting, the shaper runs inside an AudioWorklet with a hand-written windowed-sinc half-band-style filter at each stage; toggling oversampling on and off makes the inharmonic alias spikes in the spectrum appear and disappear before your eyes and ears.</p>
+
+  <details class="expandable">
+    <summary>Aside — antiderivative anti-aliasing (ADAA), the cheaper cousin</summary>
+    <div class="inner">
+      <p>Oversampling is brute force: do the same work $L$ times over. An elegant alternative, developed by Parker, Zavalishin and Le&nbsp;Bivic and by Bilbao and colleagues, is <strong>antiderivative anti-aliasing</strong>. Instead of raising the rate, you replace the instantaneous shaper $f(x)$ with a value computed from the <em>antiderivative</em> $F$ where $F' = f$:</p>
+      <div class="math">$$ y[n] \approx \frac{F\big(x[n]\big)-F\big(x[n-1]\big)}{x[n]-x[n-1]} $$</div>
+      <p>This is the average of $f$ over the segment between successive samples — a first-order continuous-domain anti-aliasing that dramatically reduces folded energy at only a small extra cost and no change of sample rate (higher orders use further antiderivatives). It has become popular precisely because full oversampling is expensive; the trade is a little high-frequency loss and some complexity near $x[n]\approx x[n-1]$. We mention it as the modern state of the art; the demo uses classical oversampling because it is the clearer thing to <em>hear</em>.</p>
+    </div>
+  </details>
+
+  <h3>Deliberate aliasing: the bit-crusher</h3>
+  <p>Everything above fights aliasing. Sometimes you want it. A <strong>bit-crusher</strong> does two lo-fi things on purpose: it <em>quantises</em> the amplitude to a small number of bits, $y=\Delta\,\operatorname{round}(x/\Delta)$ with step $\Delta = 2^{1-B}$ for $B$ bits (adding gritty quantisation-noise harmonics), and it <em>reduces the sample rate</em> by holding each value for several samples (folding a riot of aliases into the band). The demo includes a bit-depth control so you can hear quantisation distortion as the deliberate opposite of the smooth, oversampled saturation beside it.</p>
+</section>
+
+<!-- ================= 06 LIVE DEMO ================= -->
+<section id="s6">
+  <h2><span class="num">06</span>The live saturator</h2>
+  <p>Below is a complete, working multi-algorithm saturation plug-in. The shaper, the drive, the DC-blocker, the tone filter, the bit-crusher and the oversampling are all <strong>hand-written sample-by-sample DSP</strong> running inside an <code>AudioWorklet</code> — the exact source is shown beneath the panel, and it is the very same text compiled into the audio thread, so what you read is what you hear. Choose a source, press play, and turn it up.</p>
+
+  <div class="plugin" id="sat">
+    <div class="plugin-head">
+      <span class="name">◆ Thermionic — Saturator</span>
+      <span class="brand">DSP &amp; MUSIC · WAVESHAPER</span>
+    </div>
+    <div class="plugin-body">
+      <div class="plugin-display">
+        <canvas id="specCanvas" height="220"></canvas>
+      </div>
+      <div class="rack">
+        <div class="knob-wrap"><canvas class="knob" id="kDrive"></canvas><div class="knob-label">Drive</div><div class="knob-val" id="vDrive">0.0 dB</div></div>
+        <div class="knob-wrap"><canvas class="knob" id="kBias"></canvas><div class="knob-label">Bias</div><div class="knob-val" id="vBias">0.00</div></div>
+        <div class="knob-wrap"><canvas class="knob" id="kTone"></canvas><div class="knob-label">Tone</div><div class="knob-val" id="vTone">50%</div></div>
+        <div class="knob-wrap"><canvas class="knob" id="kOut"></canvas><div class="knob-label">Output</div><div class="knob-val" id="vOut">0.0 dB</div></div>
+        <div class="knob-wrap"><canvas class="knob" id="kMix"></canvas><div class="knob-label">Mix</div><div class="knob-val" id="vMix">100%</div></div>
+        <div class="knob-wrap"><canvas class="knob" id="kBits"></canvas><div class="knob-label">Bits</div><div class="knob-val" id="vBits">16</div></div>
+        <div class="rack-group">
+          <span class="sel-label">Shaper</span>
+          <select id="selShaper">
+            <option value="0">Hard clip</option>
+            <option value="1">Soft cubic</option>
+            <option value="2" selected>tanh</option>
+            <option value="3">arctan</option>
+            <option value="4">Asymmetric</option>
+          </select>
+          <span class="sel-label">Oversample</span>
+          <select id="selOS">
+            <option value="1">Off (1×)</option>
+            <option value="2">2×</option>
+            <option value="4" selected>4×</option>
+          </select>
+        </div>
+        <div class="meter-wrap">
+          <div class="meter meter-tall"><div class="meter-fill" id="meterFill"></div></div>
+          <span class="knob-label">Out</span>
+        </div>
+      </div>
+    </div>
+    <div class="transport">
+      <button id="btnPlay">▶ Play</button>
+      <div class="seg" id="srcSeg">
+        <button data-src="loop" class="active">Loop</button>
+        <button data-src="mic">Mic</button>
+        <button data-src="file">File</button>
+      </div>
+      <input type="file" id="fileInput" accept="audio/*" style="display:none">
+      <span class="ab-tag" id="srcHint">built-in saw chord</span>
+      <div style="flex:1"></div>
+      <span class="led" id="led"></span>
+      <button id="btnBypass" class="ab-tag" style="cursor:pointer">A · PROCESSED</button>
+    </div>
+  </div>
+  <p class="hint">Tip: choose the <em>Asymmetric</em> shaper and add Bias to hear even harmonics arrive; then push Drive with Oversample <em>Off</em> and watch inharmonic alias spikes appear in the spectrum — switch it to 4× and they collapse away. Double-click any knob to reset it; drag knobs vertically (works on touch too).</p>
+
+  <h3>What you are seeing</h3>
+  <p>The panel display is the live output <strong>spectrum</strong> (an <code>AnalyserNode</code> FFT on a log-frequency axis). With a single note you will see a neat comb of harmonics; add drive with oversampling off and extra spikes that do <em>not</em> line up with the comb are aliases. The two graphs below add the transfer curve in motion and a direct comparison of the input and output waveforms.</p>
+
+  <div class="viz">
+    <canvas id="waveCanvas" height="240"></canvas>
+    <div class="viz-caption">Input (dim) vs output (orange) waveform. Watch the peaks flatten and square up as drive rises — that flattening <em>is</em> the harmonic generation.</div>
+  </div>
+
+  <div class="viz">
+    <canvas id="liveTf" height="260"></canvas>
+    <div class="viz-caption">The live transfer curve for the current shaper/drive/bias, with the running signal tracing its path across it.</div>
+  </div>
+
+  <h3>The processor, in full</h3>
+  <p>This is the complete AudioWorklet source that the demo loads. The per-sample shaper matches the equations in §4 exactly; the oversampler implements the four-step recipe of §5 with hand-written windowed-sinc FIR filters.</p>
+  <pre><code id="worklet-listing">(loading…)</code></pre>
+  <p class="code-caption">worklet — compiled to a Blob URL and added with audioContext.audioWorklet.addModule()</p>
+</section>
+
+<!-- ================= 07 JUCE ================= -->
+<section id="s7">
+  <h2><span class="num">07</span>The same effect in JUCE / C++</h2>
+  <p>In a real plug-in you would build this with the JUCE DSP module. The pattern mirrors the demo one-for-one: a drive gain, a hand-written waveshaper wrapped in <code>juce::dsp::WaveShaper</code>, a tone filter, and — the important part — <code>juce::dsp::Oversampling&lt;float&gt;</code> wrapping the nonlinear stage so aliasing is handled for you. Parameters are exposed through an <code>AudioProcessorValueTreeState</code> (APVTS).</p>
+
+  <h3>The shaper functions (map these to the JavaScript)</h3>
+  <pre><code>// Shaper.h — memoryless transfer functions, normalised to |x|&lt;=1 full scale.
+// These are the exact analogues of the JavaScript in the live demo.
+#pragma once
+#include &lt;cmath&gt;
+
+namespace shaper
+{
+    inline float hardClip (float x) noexcept
+    {
+        return juce::jlimit (-1.0f, 1.0f, x);
+    }
+
+    inline float softCubic (float x) noexcept        // odd cubic, x - x^3/3, clamped
+    {
+        x = juce::jlimit (-1.0f, 1.0f, x);
+        return 1.5f * (x - x * x * x / 3.0f);        // 1.5x make-up -> full scale +/-1
+    }
+
+    inline float tanhShape (float x) noexcept  { return std::tanh (x); }
+
+    inline float atanShape (float x) noexcept
+    {
+        constexpr float k = juce::MathConstants&lt;float&gt;::halfPi;
+        return (1.0f / k) * std::atan (k * x);       // unity small-signal gain, +/-1 limit
+    }
+
+    inline float asymmetric (float x) noexcept       // diode-like: halves shaped unequally
+    {
+        return x &gt;= 0.0f ? std::tanh (x) : std::tanh (0.6f * x);
+    }
+
+    // Dispatch by an integer choice parameter.
+    inline float apply (int type, float x) noexcept
+    {
+        switch (type)
+        {
+            case 0:  return hardClip  (x);
+            case 1:  return softCubic (x);
+            case 2:  return tanhShape (x);
+            case 3:  return atanShape (x);
+            default: return asymmetric(x);
+        }
+    }
+}</code></pre>
+  <p class="code-caption">Shaper.h — the five curves, one dispatch function</p>
+
+  <h3>The processor</h3>
+  <pre><code>// SaturatorProcessor.h
+class SaturatorProcessor : public juce::AudioProcessor
+{
+public:
+    SaturatorProcessor()
+        : apvts (*this, nullptr, "PARAMS", createLayout())
+    {
+        // 4x oversampling of the nonlinear stage, FIR (steep, linear phase).
+        oversampler = std::make_unique&lt;juce::dsp::Oversampling&lt;float&gt;&gt; (
+            2, /*factor 2^2 = 4x*/ 2,
+            juce::dsp::Oversampling&lt;float&gt;::filterHalfBandFIREquiripple);
+    }
+
+    void prepareToPlay (double sampleRate, int blockSize) override
+    {
+        juce::dsp::ProcessSpec spec { sampleRate,
+                                      (juce::uint32) blockSize,
+                                      (juce::uint32) getTotalNumOutputChannels() };
+        oversampler->initProcessing ((size_t) blockSize);
+
+        driveGain.prepare (spec);   driveGain.setRampDurationSeconds (0.02);
+        outputGain.prepare (spec);  outputGain.setRampDurationSeconds (0.02);
+        tone.prepare (spec);
+        dcBlocker.prepare (spec);
+        dcBlocker.coefficients = juce::dsp::IIR::Coefficients&lt;float&gt;::makeHighPass (sampleRate, 15.0f);
+    }
+
+    void processBlock (juce::AudioBuffer&lt;float&gt;&amp; buffer, juce::MidiBuffer&amp;) override
+    {
+        juce::ScopedNoDenormals noDenormals;
+        const int shaperType = (int) *apvts.getRawParameterValue ("shaper");
+        const float bias      = *apvts.getRawParameterValue ("bias");
+        const float mix       = *apvts.getRawParameterValue ("mix");
+
+        driveGain.setGainDecibels  (*apvts.getRawParameterValue ("drive"));
+        outputGain.setGainDecibels (*apvts.getRawParameterValue ("output"));
+        tone.setCutoffFrequency    (*apvts.getRawParameterValue ("tone"));
+
+        juce::dsp::AudioBlock&lt;float&gt; block (buffer);
+        dryBuffer.makeCopyOf (buffer, true);              // keep the dry signal for the mix
+
+        // --- pre-gain (drive) at base rate ---
+        driveGain.process (juce::dsp::ProcessContextReplacing&lt;float&gt; (block));
+
+        // --- oversample -> waveshape -> back down ---
+        auto up = oversampler-&gt;processSamplesUp (block);   // 4x block
+        for (size_t ch = 0; ch &lt; up.getNumChannels(); ++ch)
+        {
+            auto* d = up.getChannelPointer (ch);
+            for (size_t i = 0; i &lt; up.getNumSamples(); ++i)
+                d[i] = shaper::apply (shaperType, d[i] + bias);
+        }
+        oversampler-&gt;processSamplesDown (block);           // anti-alias + decimate
+
+        // --- tone, DC-block, output trim, wet/dry ---
+        tone.process     (juce::dsp::ProcessContextReplacing&lt;float&gt; (block));
+        dcBlocker.process(juce::dsp::ProcessContextReplacing&lt;float&gt; (block));
+        outputGain.process(juce::dsp::ProcessContextReplacing&lt;float&gt; (block));
+
+        for (int ch = 0; ch &lt; buffer.getNumChannels(); ++ch)
+        {
+            auto* wet = buffer.getWritePointer (ch);
+            auto* dry = dryBuffer.getReadPointer (ch);
+            for (int i = 0; i &lt; buffer.getNumSamples(); ++i)
+                wet[i] = mix * wet[i] + (1.0f - mix) * dry[i];
+        }
+    }
+
+    static juce::AudioProcessorValueTreeState::ParameterLayout createLayout()
+    {
+        using P = juce::AudioParameterFloat;
+        using R = juce::NormalisableRange&lt;float&gt;;
+        std::vector&lt;std::unique_ptr&lt;juce::RangedAudioParameter&gt;&gt; p;
+        p.push_back (std::make_unique&lt;P&gt; ("drive",  "Drive",  R { 0.0f, 36.0f }, 0.0f));
+        p.push_back (std::make_unique&lt;P&gt; ("bias",   "Bias",   R { -0.5f, 0.5f }, 0.0f));
+        p.push_back (std::make_unique&lt;P&gt; ("tone",   "Tone",   R { 200.0f, 18000.0f, 0.0f, 0.3f }, 12000.0f));
+        p.push_back (std::make_unique&lt;P&gt; ("output", "Output", R { -24.0f, 12.0f }, 0.0f));
+        p.push_back (std::make_unique&lt;P&gt; ("mix",    "Mix",    R { 0.0f, 1.0f }, 1.0f));
+        p.push_back (std::make_unique&lt;juce::AudioParameterChoice&gt; ("shaper", "Shaper",
+            juce::StringArray { "Hard", "SoftCubic", "Tanh", "Atan", "Asym" }, 2));
+        return { p.begin(), p.end() };
+    }
+
+private:
+    juce::AudioProcessorValueTreeState apvts;
+    std::unique_ptr&lt;juce::dsp::Oversampling&lt;float&gt;&gt; oversampler;
+    juce::dsp::Gain&lt;float&gt; driveGain, outputGain;
+    juce::dsp::FirstOrderTPTFilter&lt;float&gt; tone;   // simple 1-pole low-pass "tone"
+    juce::dsp::IIR::Filter&lt;float&gt; dcBlocker;
+    juce::AudioBuffer&lt;float&gt; dryBuffer;
+};</code></pre>
+  <p class="code-caption">SaturatorProcessor.h — drive → oversampled waveshaper → tone → DC-block → mix</p>
+  <p class="note">Note how <code>juce::dsp::Oversampling</code> collapses steps 1–4 of §5 into <code>processSamplesUp</code> / <code>processSamplesDown</code> around the loop that applies the shaper. That loop is the same arithmetic as the JavaScript worklet; everything else is plumbing. In a real product you would also declare the oversampler's latency via <code>setLatencySamples (roundToInt (oversampler-&gt;getLatencyInSamples()))</code> so the host can compensate.</p>
+</section>
+
+<!-- ================= 08 HISTORY ================= -->
+<section id="s8">
+  <h2><span class="num">08</span>A short history of making things dirty</h2>
+  <p>Distortion began as a defect — the sound of equipment being driven past its design limits — and became, over sixty years, one of the most deliberately cultivated timbres in music. The through-line is always the same nonlinear curve, realised first in glass and iron, then in silicon, then in software.</p>
+
+  <div class="timeline">
+    <div class="timeline-item"><div class="timeline-year">1940s–50s</div><div class="timeline-text"><strong>Valve overdrive.</strong> Guitarists push tube amplifiers (and occasionally slit the speaker cones) past clean headroom. The soft, even-harmonic-rich saturation of an overdriven triode — close to a biased $\tanh$ — becomes the foundational sound of electric blues and rock&nbsp;'n'&nbsp;roll.</div></div>
+    <div class="timeline-item"><div class="timeline-year">1962</div><div class="timeline-text"><strong>The first fuzz.</strong> A faulty channel on a mixing console gives Marty Robbins' "Don't Worry" its buzzing bass; the Maestro <em>FZ-1 Fuzz-Tone</em> productises the sound, and in 1965 Keith Richards' riff on "(I Can't Get No) Satisfaction" makes hard transistor clipping a household noise.</div></div>
+    <div class="timeline-item"><div class="timeline-year">1960s–70s</div><div class="timeline-text"><strong>Diode and transistor clippers.</strong> The Big Muff Pi (cascaded transistor clipping) and later the Ibanez <em>Tube Screamer</em> (op-amp gain with diode clipping in the feedback loop, plus a mid-hump tone stack) define fuzz and overdrive respectively — symmetric and asymmetric clipping made into pedals.</div></div>
+    <div class="timeline-item"><div class="timeline-year">1950s–80s</div><div class="timeline-text"><strong>Tape and transformer colour.</strong> Magnetic tape saturates gently and compresses transients; console input/output transformers add subtle low-order harmonics and "glue". Engineers learn to drive these stages musically — saturation as a mix tool, not just a guitar effect.</div></div>
+    <div class="timeline-item"><div class="timeline-year">1990s–2000s</div><div class="timeline-text"><strong>Digital arrives — and aliases.</strong> Early software distortion applies $f(x)$ directly at $44.1$&nbsp;kHz and sounds harsh: the harmonics fold. Oversampling and better anti-aliasing become the mark of quality. Physical valve-circuit modelling (Yeh, Abel and Smith at CCRMA) puts real device equations under the sound.</div></div>
+    <div class="timeline-item"><div class="timeline-year">2000s–2010s</div><div class="timeline-text"><strong>Analogue-modelling plug-ins.</strong> SoundToys <em>Decapitator</em>, FabFilter <em>Saturn</em>, and Chris Johnson's free, aggressively-transparent <em>Airwindows</em> saturators bring oversampled, multi-algorithm waveshaping to every DAW. Amp sims (Line 6, later NAM neural captures) model whole signal chains.</div></div>
+    <div class="timeline-item"><div class="timeline-year">2016→</div><div class="timeline-text"><strong>Antiderivative anti-aliasing.</strong> Parker, Zavalishin &amp; Le&nbsp;Bivic publish ADAA, reducing aliasing without the full cost of oversampling. Anti-aliasing moves from an afterthought to a design parameter, and the humble memoryless shaper is still at the centre of it all.</div></div>
+  </div>
+</section>
+
+<!-- ================= 09 REFERENCES ================= -->
+<section id="s9">
+  <h2><span class="num">09</span>References &amp; further reading</h2>
+  <div class="references">
+    <h3>Selected sources</h3>
+    <ol>
+      <li>Zölzer, U. (ed.), <em>DAFX: Digital Audio Effects</em>, 2nd ed., Wiley, 2011 — chapters on nonlinear processing and valve simulation; the standard reference for waveshaping and its harmonic analysis.</li>
+      <li>Smith, J. O., <em>Physical Audio Signal Processing</em> and the CCRMA/JOS online publications — nonlinear elements, memoryless nonlinearities and the aliasing they cause.</li>
+      <li>Le Brun, M., "Digital Waveshaping Synthesis", <em>Journal of the Audio Engineering Society</em>, 27(4), 1979 — the foundational treatment of Chebyshev-polynomial waveshaping for controlled harmonic synthesis.</li>
+      <li>Parker, J. D., Zavalishin, V. &amp; Le Bivic, E., "Reducing the Aliasing of Nonlinear Waveshaping Using Continuous-Time Convolution", <em>Proc. DAFx-16</em>, 2016 — antiderivative anti-aliasing (ADAA).</li>
+      <li>Bilbao, S., Esqueda, F., Parker, J. D. &amp; Välimäki, V., "Antiderivative Antialiasing for Memoryless Nonlinearities", <em>IEEE Signal Processing Letters</em>, 24(7), 2017.</li>
+      <li>Yeh, D. T., Abel, J. S. &amp; Smith, J. O., "Automated Physical Modeling of Nonlinear Audio Circuits for Real-Time Audio Effects", <em>IEEE Trans. Audio, Speech &amp; Language Processing</em>, 18(4), 2010 — vacuum-tube amplifier modelling.</li>
+      <li>Pakarinen, J. &amp; Yeh, D. T., "A Review of Digital Techniques for Modeling Vacuum-Tube Guitar Amplifiers", <em>Computer Music Journal</em>, 33(2), 2009.</li>
+      <li>Välimäki, V. &amp; Huovilainen, A., "Oversampling and antialiasing in nonlinear audio processing" — practical treatments of the upsample–shape–downsample chain.</li>
+      <li>JUCE documentation — <em>juce::dsp::WaveShaper</em>, <em>juce::dsp::Oversampling</em>, and the AudioProcessorValueTreeState tutorial, ROLI/JUCE.</li>
+      <li>Mozilla Developer Network — <em>Web Audio API</em>, <em>AudioWorklet</em> and <em>AnalyserNode</em> references.</li>
+    </ol>
+  </div>
+
+  <div class="related-box">
+    <h3>Explore the rest of the collection</h3>
+    <ul>
+      <li><a href="https://brendanjameslynskey.github.io/Audio_Plugins/">Audio Plugins — the hub</a>: the map to every plug-in tutorial in this family.</li>
+      <li><a href="https://brendanjameslynskey.github.io/JUCE_Tutorial/">JUCE Tutorial</a>: how the C++ listings here actually build into a plug-in — APVTS, editors, the processing graph.</li>
+      <li><a href="https://brendanjameslynskey.github.io/Plugin_Example_Compressor/">Compressor</a>: the other great nonlinearity — dynamics, but with memory (attack/release) rather than the memoryless curve here.</li>
+      <li><a href="https://brendanjameslynskey.github.io/Plugin_Example_EQ/">EQ</a>: the linear counterpart — the "tone" control here is a one-pole slice of that far larger subject.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <p>Part of the <a href="https://github.com/BrendanJamesLynskey/DSP_and_Music">DSP &amp; Music</a> collection · Brendan Lynskey</p>
+  <p style="margin-top:.6em;font-size:.8rem">Maths rendered with KaTeX · all sound synthesised or processed live in the Web Audio API · no audio assets, no tracking.</p>
+</footer>
+
+<!-- ================= AUDIOWORKLET SOURCE (also shown on-page) ================= -->
+<script type="text/js-worklet" id="sat-worklet">
+// ============================================================================
+//  Thermionic Saturator — AudioWorkletProcessor
+//  Memoryless waveshaping with hand-written oversampling (see page sections 4 & 5).
+//  Continuous knobs arrive as AudioParams; discrete choices via port messages.
+// ============================================================================
+
+// ---- the five shapers of section 4 (drive & bias already applied to x) ----
+function shape(type, x){
+  switch(type){
+    case 0: // hard clip
+      return x < -1 ? -1 : (x > 1 ? 1 : x);
+    case 1: { // soft cubic  x - x^3/3, clamped, with 1.5x make-up gain
+      const c = x < -1 ? -1 : (x > 1 ? 1 : x);
+      return 1.5 * (c - c*c*c/3);
+    }
+    case 2: // tanh
+      return Math.tanh(x);
+    case 3: { // arctan, unity small-signal gain, +/-1 limit
+      const k = Math.PI/2;
+      return (1/k) * Math.atan(k*x);
+    }
+    default: // asymmetric diode: halves shaped unequally -> even harmonics
+      return x >= 0 ? Math.tanh(x) : Math.tanh(0.6*x);
+  }
+}
+
+// ---- a simple direct-form FIR with a circular buffer ----
+class FIR {
+  constructor(coefs){
+    this.h = coefs;
+    this.n = coefs.length;
+    this.buf = new Float32Array(this.n);
+    this.pos = 0;
+  }
+  process(x){
+    this.buf[this.pos] = x;
+    let acc = 0, idx = this.pos;
+    for(let k = 0; k < this.n; k++){
+      acc += this.h[k] * this.buf[idx];
+      if(--idx < 0) idx = this.n - 1;
+    }
+    if(++this.pos >= this.n) this.pos = 0;
+    return acc;
+  }
+  reset(){ this.buf.fill(0); this.pos = 0; }
+}
+
+// windowed-sinc low-pass, cutoff fc (cycles/sample), Hamming window, gain `g`
+function lowpass(taps, fc, g){
+  const h = new Float32Array(taps);
+  const m = (taps - 1) / 2;
+  let sum = 0;
+  for(let i = 0; i < taps; i++){
+    const k = i - m;
+    const s = (k === 0) ? 2*fc : Math.sin(2*Math.PI*fc*k)/(Math.PI*k);
+    const w = 0.54 - 0.46*Math.cos(2*Math.PI*i/(taps-1)); // Hamming
+    h[i] = s * w;
+    sum += h[i];
+  }
+  for(let i = 0; i < taps; i++) h[i] *= g/sum; // normalise DC gain to g
+  return h;
+}
+
+class SaturatorProcessor extends AudioWorkletProcessor {
+  static get parameterDescriptors(){
+    return [
+      {name:'drive', defaultValue:1,  minValue:0.06, maxValue:64, automationRate:'k-rate'},
+      {name:'bias',  defaultValue:0,  minValue:-1,   maxValue:1,  automationRate:'k-rate'},
+      {name:'tone',  defaultValue:1,  minValue:0,    maxValue:1,  automationRate:'k-rate'},
+      {name:'trim',  defaultValue:1,  minValue:0,    maxValue:4,  automationRate:'k-rate'},
+      {name:'mix',   defaultValue:1,  minValue:0,    maxValue:1,  automationRate:'k-rate'},
+      {name:'bits',  defaultValue:16, minValue:2,    maxValue:16, automationRate:'k-rate'},
+    ];
+  }
+
+  constructor(){
+    super();
+    this.type   = 2;      // shaper index
+    this.os     = 4;      // oversampling factor: 1, 2 or 4
+    this.bypass = false;
+
+    // per-channel filter state
+    this.buildFilters();
+    this.toneState = [0,0];   // one-pole low-pass state (tone control)
+    this.dcX = [0,0];         // DC blocker input memory
+    this.dcY = [0,0];         // DC blocker output memory
+
+    this.port.onmessage = (e) => {
+      const d = e.data;
+      if(d.type   !== undefined) this.type   = d.type|0;
+      if(d.bypass !== undefined) this.bypass = !!d.bypass;
+      if(d.os     !== undefined){ this.os = d.os|0; this.buildFilters(); }
+    };
+  }
+
+  buildFilters(){
+    const L = this.os;
+    // cutoff just below the base-rate Nyquist, expressed at the L*fs rate.
+    const fc = 0.5 / L * 0.90;
+    const taps = 63;
+    // interpolation filter has gain L to compensate for zero-stuffing energy loss.
+    this.up  = [new FIR(lowpass(taps, fc, L)), new FIR(lowpass(taps, fc, L))];
+    this.dn  = [new FIR(lowpass(taps, fc, 1)), new FIR(lowpass(taps, fc, 1))];
+  }
+
+  // process one input sample for one channel, returning the wet output sample.
+  processSample(ch, x, type, bias){
+    const L = this.os;
+    let y;
+    if(L === 1){
+      y = shape(type, x + bias);
+    } else {
+      // 4-step oversampling: upsample -> LPF -> shape -> LPF -> downsample
+      let out = 0;
+      for(let p = 0; p < L; p++){
+        const stuffed = (p === 0) ? x * L : 0;   // zero-stuff (x L-1 zeros)
+        const interp  = this.up[ch].process(stuffed);           // interpolation LPF
+        const shaped  = shape(type, interp + bias);             // nonlinearity at L*fs
+        const anti    = this.dn[ch].process(shaped);            // anti-alias LPF
+        if(p === L - 1) out = anti;                             // decimate: keep 1 of L
+      }
+      y = out;
+    }
+    return y;
+  }
+
+  process(inputs, outputs, params){
+    const input  = inputs[0];
+    const output = outputs[0];
+    if(!input || input.length === 0){
+      for(let ch = 0; ch < output.length; ch++) output[ch].fill(0);
+      return true;
+    }
+
+    const drive = params.drive[0];
+    const bias  = params.bias[0];
+    const tone  = params.tone[0];
+    const trim  = params.trim[0];
+    const mix   = params.mix[0];
+    const bits  = params.bits[0];
+
+    // tone: one-pole low-pass coefficient (tone=1 -> open/bright, tone->0 -> dark)
+    const cutoff = 0.5 * Math.pow(tone, 2.2);      // normalised cycles/sample
+    const a = Math.exp(-2 * Math.PI * cutoff);     // pole
+    const step = Math.pow(2, 1 - Math.round(bits)); // bit-crush quantisation step
+
+    for(let ch = 0; ch < output.length; ch++){
+      const inCh  = input[ch % input.length];
+      const outCh = output[ch];
+      for(let i = 0; i < outCh.length; i++){
+        const dry = inCh[i];
+        if(this.bypass){ outCh[i] = dry; continue; }
+
+        // pre-gain (drive) then the (optionally oversampled) shaper
+        let w = this.processSample(ch, dry * drive, this.type, bias);
+
+        // tone: one-pole low-pass  y = (1-a)x + a*y[-1]
+        this.toneState[ch] = (1 - a) * w + a * this.toneState[ch];
+        w = this.toneState[ch];
+
+        // DC blocker (needed for asymmetric shaping/bias): y = x - x[-1] + R*y[-1]
+        const R = 0.9985;
+        const y = w - this.dcX[ch] + R * this.dcY[ch];
+        this.dcX[ch] = w; this.dcY[ch] = y;
+        w = y;
+
+        // deliberate bit-crush quantisation (transparent at 16 bits)
+        if(bits < 15.5) w = step * Math.round(w / step);
+
+        // output trim, wet/dry mix, and a soft safety limiter on the master
+        w *= trim;
+        let o = mix * w + (1 - mix) * dry;
+        outCh[i] = Math.tanh(o);   // gentle limiter — never lets the bus run away
+      }
+    }
+    return true;
+  }
+}
+
+registerProcessor('saturator-processor', SaturatorProcessor);
+</script>
+
+<!-- ================= MAIN PAGE SCRIPT ================= -->
+<script>
+/* ---------- hero canvas: a clipping sine over a transfer curve ---------- */
+(function(){
+  const c = document.getElementById('hero'), x = c.getContext('2d');
+  function fit(){ c.width = c.clientWidth; c.height = c.clientHeight; }
+  addEventListener('resize', fit); fit();
+  let t = 0;
+  function loop(){
+    t += 0.012;
+    x.clearRect(0,0,c.width,c.height);
+    const w = c.width, h = c.height, midY = h*0.5;
+    const drive = 1.4 + 1.2*Math.sin(t*0.5);   // breathing drive
+    // faint transfer curve S in the centre
+    x.strokeStyle = 'rgba(232,134,58,0.5)';
+    x.lineWidth = 1.5;
+    x.beginPath();
+    const cx = w*0.5, R = Math.min(w,h)*0.22;
+    for(let i=0;i<=120;i++){
+      const u = (i/120)*2-1;
+      const yv = Math.tanh(drive*u*2);
+      const px = cx + u*R, py = midY - yv*R;
+      i? x.lineTo(px,py) : x.moveTo(px,py);
+    }
+    x.stroke();
+    // several clipped sine ribbons drifting across
+    for(let r=0;r<4;r++){
+      const amp = h*0.16*(1+0.3*r);
+      const phase = t*(0.6+0.2*r) + r*1.7;
+      const dr = 1 + r*0.9 + 1.5*(0.5+0.5*Math.sin(t*0.4+r));
+      x.strokeStyle = `rgba(232,134,58,${0.16-0.02*r})`;
+      x.lineWidth = 1.4;
+      x.beginPath();
+      for(let px=0;px<=w;px+=4){
+        const s = Math.sin(px*0.012 + phase);
+        const clipped = Math.tanh(dr*s);
+        const py = midY + clipped*amp + (r-1.5)*h*0.10;
+        px? x.lineTo(px,py) : x.moveTo(px,py);
+      }
+      x.stroke();
+    }
+    requestAnimationFrame(loop);
+  }
+  loop();
+})();
+
+/* ---------- nav active-link highlighting ---------- */
+(function(){
+  const links = [...document.querySelectorAll('nav#toc a')];
+  const secs = links.map(a=>document.querySelector(a.getAttribute('href')));
+  addEventListener('scroll', ()=>{
+    let idx = 0;
+    for(let i=0;i<secs.length;i++){ if(secs[i] && secs[i].getBoundingClientRect().top < 120) idx = i; }
+    links.forEach((a,i)=>a.classList.toggle('active', i===idx));
+  }, {passive:true});
+})();
+
+/* ---------- shared shaper for the JS-side visualisations (matches worklet) ---------- */
+function shapeJS(type, x){
+  switch(type){
+    case 0: return x < -1 ? -1 : (x > 1 ? 1 : x);
+    case 1: { const c = x < -1 ? -1 : (x > 1 ? 1 : x); return 1.5*(c - c*c*c/3); }
+    case 2: return Math.tanh(x);
+    case 3: { const k = Math.PI/2; return (1/k)*Math.atan(k*x); }
+    default: return x >= 0 ? Math.tanh(x) : Math.tanh(0.6*x);
+  }
+}
+
+/* ---------- section 04: standalone transfer-curve explorer ---------- */
+(function(){
+  const cv = document.getElementById('tf'), g = cv.getContext('2d');
+  const selShaper = document.getElementById('tfShaper');
+  const rDrive = document.getElementById('tfDrive');
+  const rBias  = document.getElementById('tfBias');
+  const readout = document.getElementById('tfReadout');
+  function driveVal(){ return Math.pow(10, (parseFloat(rDrive.value)*2 - 0.35)); } // ~0.06..~30 log-ish
+  function drv(){ return Math.pow(64, parseFloat(rDrive.value)) * 0.5 + 0.3; }
+  let phase = 0;
+  function draw(){
+    const W = cv.width = cv.clientWidth, H = cv.height;
+    g.clearRect(0,0,W,H);
+    const type = parseInt(selShaper.value), drive = drv(), bias = parseFloat(rBias.value);
+    const cx = W/2, cy = H/2, S = Math.min(W,H)*0.42;
+    // grid + axes
+    g.strokeStyle = 'rgba(42,45,58,0.9)'; g.lineWidth = 1;
+    g.beginPath();
+    for(let i=-2;i<=2;i++){ const gx=cx+i*S/2; g.moveTo(gx,0); g.lineTo(gx,H); const gy=cy+i*S/2; g.moveTo(0,gy); g.lineTo(W,gy);} g.stroke();
+    g.strokeStyle = '#4a4d5a'; g.beginPath(); g.moveTo(0,cy); g.lineTo(W,cy); g.moveTo(cx,0); g.lineTo(cx,H); g.stroke();
+    // input excursion band (peak = 1)
+    const peak = 1.0;
+    g.fillStyle = 'rgba(232,134,58,0.10)';
+    g.fillRect(cx - peak*S/2*Math.min(1,drive/drive), 0, peak*S*Math.min(1,drive/drive), H); // full input band [-1,1]
+    g.fillStyle = 'rgba(232,134,58,0.08)'; g.fillRect(cx - S/2, 0, S, H);
+    // the curve
+    g.strokeStyle = '#e8863a'; g.lineWidth = 2.4; g.beginPath();
+    for(let i=0;i<=240;i++){
+      const u = (i/240)*3 - 1.5;               // input in [-1.5,1.5]
+      const y = shapeJS(type, u*drive + bias);
+      const px = cx + (u/1.5)*(S*0.75), py = cy - y*(S*0.9);
+      i? g.lineTo(px,py) : g.moveTo(px,py);
+    }
+    g.stroke();
+    // moving sample dot
+    phase += 0.05;
+    const u = Math.sin(phase)*peak;
+    const y = shapeJS(type, u*drive + bias);
+    const px = cx + (u/1.5)*(S*0.75), py = cy - y*(S*0.9);
+    g.fillStyle = '#5ce89a'; g.beginPath(); g.arc(px,py,5,0,7); g.fill();
+    g.strokeStyle = 'rgba(92,232,154,0.35)'; g.lineWidth=1; g.beginPath(); g.moveTo(px,H); g.lineTo(px,py); g.lineTo(0,py); g.stroke();
+    // labels
+    g.fillStyle = '#8a8d9a'; g.font = "12px 'Lucida Console',monospace";
+    g.fillText('input x', W-70, cy-8); g.fillText('output y', cx+8, 14);
+    readout.textContent = 'drive ×' + drive.toFixed(1) + (bias? '  bias '+bias.toFixed(2):'');
+    requestAnimationFrame(draw);
+  }
+  // vertical drag on canvas changes drive
+  let dragging=false;
+  function setFromY(dy){ let v = parseFloat(rDrive.value) - dy*0.003; v=Math.max(0,Math.min(1,v)); rDrive.value=v; }
+  cv.addEventListener('pointerdown', e=>{ dragging=true; cv.setPointerCapture(e.pointerId); cv._ly=e.clientY; });
+  cv.addEventListener('pointermove', e=>{ if(!dragging)return; setFromY(e.clientY-cv._ly); cv._ly=e.clientY; });
+  cv.addEventListener('pointerup', ()=>dragging=false);
+  draw();
+})();
+
+/* ======================================================================
+   SECTION 06 — the live saturator
+   ====================================================================== */
+(function(){
+  // publish worklet source into the on-page listing so what you read = what runs
+  const workletSrc = document.getElementById('sat-worklet').textContent;
+  document.getElementById('worklet-listing').textContent = workletSrc.trim();
+
+  let ctx=null, node=null, srcNode=null, micStream=null;
+  let analyserFFT=null, analyserWet=null, analyserDry=null;
+  let masterGain=null, splitDry=null;
+  let loopBuffer=null, fileBuffer=null;
+  let playing=false, bypass=false, srcMode='loop';
+
+  // ---- parameter state (also drives the visualisations) ----
+  const state = {
+    drive:0, bias:0, tone:0.55, out:0, mix:1, bits:16, shaper:2, os:4
+  };
+
+  // ---------- knob component ----------
+  function makeKnob(id, opts){
+    const cv = document.getElementById(id), g = cv.getContext('2d');
+    const dpr = Math.max(1, window.devicePixelRatio||1);
+    const size = 60; cv.width = size*dpr; cv.height=size*dpr; g.scale(dpr,dpr);
+    const {min,max,def,log,onInput,fmt} = opts;
+    let value = def;
+    function toNorm(v){ return log ? (Math.log(v/min)/Math.log(max/min)) : (v-min)/(max-min); }
+    function fromNorm(t){ return log ? min*Math.pow(max/min,t) : min + t*(max-min); }
+    function draw(){
+      g.clearRect(0,0,size,size);
+      const cx=size/2, cy=size/2, R=size*0.36;
+      const a0=Math.PI*0.75, a1=Math.PI*2.25, t=Math.max(0,Math.min(1,toNorm(value)));
+      // body
+      g.fillStyle='#0d0e14'; g.beginPath(); g.arc(cx,cy,R+6,0,7); g.fill();
+      g.strokeStyle='#2a2d3a'; g.lineWidth=2; g.beginPath(); g.arc(cx,cy,R+6,0,7); g.stroke();
+      // track
+      g.strokeStyle='#2a2d3a'; g.lineWidth=4; g.beginPath(); g.arc(cx,cy,R,a0,a1); g.stroke();
+      // value arc
+      g.strokeStyle='#e8863a'; g.lineWidth=4; g.beginPath(); g.arc(cx,cy,R,a0,a0+(a1-a0)*t); g.stroke();
+      // pointer
+      const ang=a0+(a1-a0)*t;
+      g.strokeStyle='#e8863a'; g.lineWidth=2.5; g.beginPath();
+      g.moveTo(cx+Math.cos(ang)*R*0.35, cy+Math.sin(ang)*R*0.35);
+      g.lineTo(cx+Math.cos(ang)*R*0.9,  cy+Math.sin(ang)*R*0.9); g.stroke();
+    }
+    function set(v, silent){ value=Math.max(min,Math.min(max,v)); draw(); if(!silent&&onInput) onInput(value); if(opts.readout) opts.readout(value); }
+    // drag
+    let dragging=false, ly=0;
+    cv.addEventListener('pointerdown', e=>{ dragging=true; ly=e.clientY; cv.setPointerCapture(e.pointerId); e.preventDefault(); });
+    cv.addEventListener('pointermove', e=>{ if(!dragging)return; const dy=e.clientY-ly; ly=e.clientY; let t=toNorm(value)-dy*0.005; set(fromNorm(Math.max(0,Math.min(1,t)))); });
+    cv.addEventListener('pointerup', ()=>dragging=false);
+    cv.addEventListener('pointercancel', ()=>dragging=false);
+    cv.addEventListener('dblclick', ()=>set(def));
+    set(def, true); if(opts.readout) opts.readout(value);
+    return { set, get:()=>value };
+  }
+
+  const vDrive=document.getElementById('vDrive'), vBias=document.getElementById('vBias'),
+        vTone=document.getElementById('vTone'), vOut=document.getElementById('vOut'),
+        vMix=document.getElementById('vMix'), vBits=document.getElementById('vBits');
+
+  function db(x){ return (x>=0?'+':'') + x.toFixed(1) + ' dB'; }
+
+  const kDrive = makeKnob('kDrive', {min:0.06,max:64,def:1,log:true,
+    onInput:v=>{ state.drive=v; if(node) node.parameters.get('drive').value=v; },
+    readout:v=>{ vDrive.textContent = db(20*Math.log10(v)); }});
+  const kBias = makeKnob('kBias', {min:-1,max:1,def:0,
+    onInput:v=>{ state.bias=v; if(node) node.parameters.get('bias').value=v; },
+    readout:v=>{ vBias.textContent = v.toFixed(2); }});
+  const kTone = makeKnob('kTone', {min:0,max:1,def:0.55,
+    onInput:v=>{ state.tone=v; if(node) node.parameters.get('tone').value=v; },
+    readout:v=>{ vTone.textContent = Math.round(v*100)+'%'; }});
+  const kOut = makeKnob('kOut', {min:0.06,max:4,def:1,log:true,
+    onInput:v=>{ state.out=v; if(node) node.parameters.get('trim').value=v; },
+    readout:v=>{ vOut.textContent = db(20*Math.log10(v)); }});
+  const kMix = makeKnob('kMix', {min:0,max:1,def:1,
+    onInput:v=>{ state.mix=v; if(node) node.parameters.get('mix').value=v; },
+    readout:v=>{ vMix.textContent = Math.round(v*100)+'%'; }});
+  const kBits = makeKnob('kBits', {min:2,max:16,def:16,
+    onInput:v=>{ state.bits=v; if(node) node.parameters.get('bits').value=v; },
+    readout:v=>{ vBits.textContent = Math.round(v)+''; }});
+
+  document.getElementById('selShaper').addEventListener('change', e=>{
+    state.shaper = parseInt(e.target.value);
+    if(node) node.port.postMessage({type:state.shaper});
+  });
+  document.getElementById('selOS').addEventListener('change', e=>{
+    state.os = parseInt(e.target.value);
+    if(node) node.port.postMessage({os:state.os});
+  });
+
+  // ---------- build the built-in loop: a sustained saw chord ----------
+  function buildLoop(sampleRate){
+    const dur = 4.0;                               // seconds; integer cycles => seamless
+    const N = Math.floor(sampleRate*dur);
+    const buf = ctx.createBuffer(1, N, sampleRate);
+    const d = buf.getChannelData(0);
+    // root + fifth + octave, all with an integer number of cycles in `dur`
+    const notes = [110, 165, 220];                 // A2, E3, A3 (approx just fifth)
+    const amps  = [0.9, 0.62, 0.4];
+    for(let i=0;i<N;i++){
+      const t = i/sampleRate;
+      let s = 0;
+      for(let k=0;k<notes.length;k++){
+        // band-limited-ish sawtooth via summed harmonics (keeps the source clean)
+        const f = notes[k];
+        let saw = 0, H = Math.floor((sampleRate*0.45)/f);
+        H = Math.min(H, 40);
+        for(let h=1; h<=H; h++) saw += Math.sin(2*Math.PI*f*h*t)/h;
+        s += amps[k] * saw * (2/Math.PI);
+      }
+      // slow tremolo (period 2s => 2 cycles in 4s, seamless) and gentle level
+      const trem = 0.85 + 0.15*Math.sin(2*Math.PI*0.5*t);
+      d[i] = 0.28 * s * trem;
+    }
+    return buf;
+  }
+
+  async function ensureContext(){
+    if(ctx) return;
+    ctx = new (window.AudioContext||window.webkitAudioContext)();
+    const blob = new Blob([workletSrc], {type:'application/javascript'});
+    const url = URL.createObjectURL(blob);
+    await ctx.audioWorklet.addModule(url);
+    URL.revokeObjectURL(url);
+
+    node = new AudioWorkletNode(ctx, 'saturator-processor', {numberOfInputs:1, numberOfOutputs:1, outputChannelCount:[2]});
+    // push initial params
+    node.parameters.get('drive').value = kDrive.get();
+    node.parameters.get('bias').value  = kBias.get();
+    node.parameters.get('tone').value  = kTone.get();
+    node.parameters.get('trim').value  = kOut.get();
+    node.parameters.get('mix').value   = kMix.get();
+    node.parameters.get('bits').value  = kBits.get();
+    node.port.postMessage({type:state.shaper, os:state.os, bypass:bypass});
+
+    analyserDry = ctx.createAnalyser(); analyserDry.fftSize = 2048;
+    analyserWet = ctx.createAnalyser(); analyserWet.fftSize = 2048;
+    analyserFFT = ctx.createAnalyser(); analyserFFT.fftSize = 8192; analyserFFT.smoothingTimeConstant = 0.55;
+    masterGain = ctx.createGain(); masterGain.gain.value = 0.9;
+
+    // graph: src -> analyserDry -> node -> [analyserWet, analyserFFT] -> master -> out
+    node.connect(analyserWet);
+    node.connect(analyserFFT);
+    node.connect(masterGain);
+    masterGain.connect(ctx.destination);
+
+    loopBuffer = buildLoop(ctx.sampleRate);
+    startVisualisers();
+  }
+
+  function disconnectSource(){
+    if(srcNode){ try{srcNode.stop();}catch(e){} try{srcNode.disconnect();}catch(e){} srcNode=null; }
+    if(micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream=null; }
+  }
+
+  async function startSource(){
+    disconnectSource();
+    analyserDry.disconnect(); analyserDry.connect(node);
+    if(srcMode==='loop' || srcMode==='file'){
+      const b = srcMode==='file' ? (fileBuffer||loopBuffer) : loopBuffer;
+      srcNode = ctx.createBufferSource();
+      srcNode.buffer = b; srcNode.loop = true;
+      srcNode.connect(analyserDry);
+      srcNode.start();
+    } else if(srcMode==='mic'){
+      try{
+        micStream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+        srcNode = ctx.createMediaStreamSource(micStream);
+        srcNode.connect(analyserDry);
+      }catch(err){
+        document.getElementById('srcHint').textContent = 'mic blocked — allow access';
+        playing=false; setPlayUI(); return;
+      }
+    }
+  }
+
+  // ---------- transport ----------
+  const btnPlay = document.getElementById('btnPlay');
+  const led = document.getElementById('led');
+  function setPlayUI(){ btnPlay.textContent = playing?'❚❚ Stop':'▶ Play'; led.classList.toggle('on', playing); }
+
+  btnPlay.addEventListener('click', async ()=>{
+    await ensureContext();
+    if(ctx.state==='suspended') await ctx.resume();
+    if(!playing){ await startSource(); playing=true; }
+    else { disconnectSource(); playing=false; }
+    setPlayUI();
+  });
+
+  document.querySelectorAll('#srcSeg button').forEach(b=>{
+    b.addEventListener('click', async ()=>{
+      document.querySelectorAll('#srcSeg button').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active');
+      srcMode = b.dataset.src;
+      const hint = {loop:'built-in saw chord', mic:'live microphone', file:'dropped / chosen file'}[srcMode];
+      document.getElementById('srcHint').textContent = hint;
+      if(srcMode==='file') document.getElementById('fileInput').click();
+      if(playing){ await startSource(); }
+    });
+  });
+
+  const fileInput = document.getElementById('fileInput');
+  fileInput.addEventListener('change', async e=>{
+    const f = e.target.files[0]; if(!f) return;
+    await ensureContext();
+    const arr = await f.arrayBuffer();
+    fileBuffer = await ctx.decodeAudioData(arr);
+    document.getElementById('srcHint').textContent = f.name.slice(0,22);
+    if(playing && srcMode==='file') await startSource();
+  });
+  // drag & drop onto the plugin
+  const plug = document.getElementById('sat');
+  ;['dragover','drop'].forEach(ev=>plug.addEventListener(ev, e=>e.preventDefault()));
+  plug.addEventListener('drop', async e=>{
+    const f = e.dataTransfer.files[0]; if(!f) return;
+    await ensureContext();
+    fileBuffer = await ctx.decodeAudioData(await f.arrayBuffer());
+    srcMode='file';
+    document.querySelectorAll('#srcSeg button').forEach(x=>x.classList.toggle('active', x.dataset.src==='file'));
+    document.getElementById('srcHint').textContent = f.name.slice(0,22);
+    if(playing) await startSource();
+  });
+
+  // ---------- A/B bypass ----------
+  const btnBypass = document.getElementById('btnBypass');
+  btnBypass.addEventListener('click', ()=>{
+    bypass = !bypass;
+    btnBypass.textContent = bypass ? 'B · BYPASS (dry)' : 'A · PROCESSED';
+    btnBypass.style.color = bypass ? 'var(--accent3)' : 'var(--fg-dim)';
+    if(node) node.port.postMessage({bypass:bypass});
+  });
+
+  // ---------- visualisers ----------
+  const specC = document.getElementById('specCanvas'), sg = specC.getContext('2d');
+  const waveC = document.getElementById('waveCanvas'), wg = waveC.getContext('2d');
+  const ltfC  = document.getElementById('liveTf'), lg = ltfC.getContext('2d');
+  let fftData=null, wetTime=null, dryTime=null;
+  const meterFill = document.getElementById('meterFill');
+
+  function startVisualisers(){
+    fftData = new Uint8Array(analyserFFT.frequencyBinCount);
+    wetTime = new Float32Array(analyserWet.fftSize);
+    dryTime = new Float32Array(analyserDry.fftSize);
+    if(!startVisualisers._running){ startVisualisers._running=true; requestAnimationFrame(frame); }
+  }
+
+  function drawSpectrum(){
+    const W = specC.width = specC.clientWidth, H = specC.height;
+    sg.clearRect(0,0,W,H);
+    sg.fillStyle='#06070a'; sg.fillRect(0,0,W,H);
+    if(!analyserFFT){ return; }
+    analyserFFT.getByteFrequencyData(fftData);
+    const sr = ctx.sampleRate, nyq = sr/2, bins = fftData.length;
+    const fmin=40, fmax=Math.min(20000,nyq);
+    // grid lines at octaves
+    sg.strokeStyle='rgba(42,45,58,0.7)'; sg.fillStyle='#5a5d6a'; sg.font="10px 'Lucida Console',monospace";
+    [100,1000,10000].forEach(f=>{
+      const xx = W*(Math.log(f/fmin)/Math.log(fmax/fmin));
+      sg.beginPath(); sg.moveTo(xx,0); sg.lineTo(xx,H); sg.stroke();
+      sg.fillText(f>=1000?(f/1000)+'k':f+'', xx+3, H-4);
+    });
+    // spectrum line (log-frequency)
+    sg.beginPath();
+    for(let px=0; px<W; px++){
+      const f = fmin*Math.pow(fmax/fmin, px/W);
+      const bin = Math.round(f/nyq*bins);
+      const v = fftData[Math.min(bins-1,bin)]/255;
+      const y = H - v*H*0.98;
+      px? sg.lineTo(px,y) : sg.moveTo(px,y);
+    }
+    sg.strokeStyle='#e8863a'; sg.lineWidth=1.6; sg.stroke();
+    sg.lineTo(W,H); sg.lineTo(0,H); sg.closePath();
+    sg.fillStyle='rgba(232,134,58,0.12)'; sg.fill();
+    sg.fillStyle='#8a8d9a'; sg.fillText('output spectrum'+(state.os>1?' · '+state.os+'× oversampled':' · no oversampling'), 6, 12);
+  }
+
+  function drawWave(){
+    const W = waveC.width = waveC.clientWidth, H = waveC.height;
+    wg.clearRect(0,0,W,H); wg.fillStyle='#12141c'; wg.fillRect(0,0,W,H);
+    wg.strokeStyle='rgba(42,45,58,0.8)'; wg.beginPath(); wg.moveTo(0,H/2); wg.lineTo(W,H/2); wg.stroke();
+    if(!analyserWet){ return; }
+    analyserWet.getFloatTimeDomainData(wetTime);
+    analyserDry.getFloatTimeDomainData(dryTime);
+    const n = Math.min(wetTime.length, 700);
+    // dry (dim)
+    wg.strokeStyle='rgba(138,141,154,0.5)'; wg.lineWidth=1; wg.beginPath();
+    for(let i=0;i<n;i++){ const px=i/n*W, py=H/2 - dryTime[i]*H*0.42; i?wg.lineTo(px,py):wg.moveTo(px,py); }
+    wg.stroke();
+    // wet (orange)
+    wg.strokeStyle='#e8863a'; wg.lineWidth=1.8; wg.beginPath();
+    for(let i=0;i<n;i++){ const px=i/n*W, py=H/2 - wetTime[i]*H*0.42; i?wg.lineTo(px,py):wg.moveTo(px,py); }
+    wg.stroke();
+    wg.fillStyle='#8a8d9a'; wg.font="10px 'Lucida Console',monospace";
+    wg.fillText('input', 6,14); wg.fillStyle='#e8863a'; wg.fillText('output', 46,14);
+    // output meter (RMS of wet)
+    let rms=0; for(let i=0;i<wetTime.length;i++) rms+=wetTime[i]*wetTime[i];
+    rms=Math.sqrt(rms/wetTime.length);
+    meterFill.style.height = Math.min(100, rms*140)+'%';
+  }
+
+  function drawLiveTf(){
+    const W = ltfC.width = ltfC.clientWidth, H = ltfC.height;
+    lg.clearRect(0,0,W,H); lg.fillStyle='#12141c'; lg.fillRect(0,0,W,H);
+    const cx=W/2, cy=H/2, S=Math.min(W,H)*0.42;
+    lg.strokeStyle='#3a3d4a'; lg.beginPath(); lg.moveTo(0,cy); lg.lineTo(W,cy); lg.moveTo(cx,0); lg.lineTo(cx,H); lg.stroke();
+    const drive=kDrive.get(), bias=kBias.get(), type=state.shaper;
+    lg.strokeStyle='#e8863a'; lg.lineWidth=2.2; lg.beginPath();
+    for(let i=0;i<=240;i++){
+      const u=(i/240)*3-1.5, y=shapeJS(type,u*drive+bias);
+      const px=cx+(u/1.5)*(S*0.8), py=cy-Math.max(-1.2,Math.min(1.2,y))*(S*0.8);
+      i?lg.lineTo(px,py):lg.moveTo(px,py);
+    }
+    lg.stroke();
+    // trace live samples across the curve
+    if(analyserDry && playing){
+      lg.fillStyle='rgba(92,232,154,0.75)';
+      for(let i=0;i<dryTime.length;i+=24){
+        const u=dryTime[i]*drive/ (drive) ; // raw input in units of x
+        const xin=dryTime[i];
+        const y=shapeJS(type,xin*drive+bias);
+        const px=cx+(xin/1.5)*(S*0.8), py=cy-Math.max(-1.2,Math.min(1.2,y))*(S*0.8);
+        lg.beginPath(); lg.arc(px,py,1.6,0,7); lg.fill();
+      }
+    }
+    lg.fillStyle='#8a8d9a'; lg.font="10px 'Lucida Console',monospace";
+    lg.fillText('y = f(drive·x + bias)', 8, 14);
+  }
+
+  function frame(){
+    drawSpectrum(); drawWave(); drawLiveTf();
+    requestAnimationFrame(frame);
+  }
+
+  // draw idle transfer curve before audio starts
+  (function idle(){
+    if(!ctx){ drawLiveTf(); requestAnimationFrame(idle); }
+  })();
+})();
+</script>
+</body>
+</html>
